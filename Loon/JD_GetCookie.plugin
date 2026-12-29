@@ -1,28 +1,25 @@
-#!name = 京东Cookie/wskey提取与Bncr同步
+#!name = 京东CK提取与同步（主App / 特价版）
 #!author = XiaoGe-LiBai
-#!desc = 抓取京东 8 个域名（api.m / blackhole.m / im-x / seq / gia(s) / jra / sso / sh.jd.com/d）：取 pt_key、pt_pin 与 wskey；跨请求自动拼装 pin 与 wskey，并同步给服务器。
+#!desc = 抓取京东主 App 与京东特价版流量：主 App 上报 JD_COOKIE（pt_key）+ JD_WSCK（wskey），特价版将 wskey 改名为 jskey 上报；按 App 区分并支持单独开关。
 #!icon = https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Photos/jd.png
 #!openUrl = https://apps.apple.com/cn/app/id414245413
-#!tag = 京东,抓包,wskey,Bncr,自动化
-#!date = 2026-09-16
+#!tag = 京东,抓包,wskey,jskey,Bncr,自动化
+#!date = 2026-12-29
 
 [Argument]
-upload = switch, true, false, tag=自动上传, desc=关闭后只抓取与弹窗，不自动同步服务器
-notifyWskey = switch, true, false, tag=弹窗：wskey, desc=抓到新 wskey 时弹窗，点击可复制(变化才弹)
-notifyPtKey = switch, true, false, tag=弹窗：pt_key, desc=抓appck时弹窗，点击可复制
+uploadApp = switch, true, false, tag=京东APP上传, desc=关闭后忽略京东主 App 的请求，不上报
+uploadLite = switch, true, false, tag=京东特价版上传, desc=关闭后忽略京东特价版的请求，不上报
+qq = input, "", tag=QQ号（可选）, desc=可选标识：填写后 BNCR 会把同步结果私聊通知该 QQ，留空则通知管理员
 
 [Rule]
-# 两个回调域名（bncr.xiaoge.ink / bncr2.xiaoge.ink）都在 Cloudflare 上，A/AAAA 均可达。
-# 保留直连：回调不依赖代理节点是否可用，也免去一次代理往返。
+# BNCR 接收插件（plugins/XiaoGe/京东CK同步接收.js）的地址在 Cloudflare 上，直连即可。
 DOMAIN-SUFFIX,xiaoge.ink,DIRECT
 
 [Script]
-# 一条规则覆盖全部抓取域名；脚本内部按「请求里有没有 pt_key / wskey」自判，不区分域名：
-#   api.m.jd.com / blackhole.m.jd.com / im-x.jd.com / seq.jd.com /
-#   gia.jd.com / gias.jd.com / jra.jd.com / sso.jd.com → 取 pt_key + pt_pin
-#   sh.jd.com/d（登录回调，保留精确路径避免多余命中）  → 取 wskey
-# 2026-09-15 抓包实测 sso / jra / gias / blackhole 四个域名都带 pt_key + pt_pin。
-http-request ^https?:\/\/(?:(?:api\.m|blackhole\.m|im-x|seq|gias?|jra|sso)\.jd\.com\/|sh\.jd\.com\/d) script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{upload}, {notifyWskey}, {notifyPtKey}], requires-body=false, timeout=60, tag=京东凭据
+# 覆盖两份抓包里所有携带 pt_key / wskey 的域名；主 App 与特价版由脚本按 x-referer-package / jd-app / UA / 专属域名判定。
+# 主 App（JD4iPhone / com.360buy.jdmobile / app_000001）：api.m.jd.com mars.jd.com perf.m.jd.com waapdg.jd.com un.m.jd.com mllog.jd.com item.m.jd.com in.m.jd.com payfinish.m.jd.com speedv4.m.jd.com speedv4-nobbr.m.jd.com speedv6.m.jd.com
+# 特价版（JDMobileLite / com.jd.jdmobilelite / app_000043）：api.m.jd.com api-ai.jd.com squnit-api-ai.jd.com perf-lite.m.jd.com saturn.jd.com uranus.jd.com h5speed.m.jd.com waapdg.jd.com sdkfp.jd.com dsap.jd.com mllog.jd.com sso.jd.com jra.jd.com sh.jd.com pro.m.jd.com bundling-pro.pf.jd.com aks.jdpay.com wl.jd.com
+http-request ^https?:\/\/(?:api\.m\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com|perf(?:-lite)?\.m\.jd\.com|mars\.jd\.com|saturn\.jd\.com|uranus\.jd\.com|h5speed\.m\.jd\.com|waapdg\.jd\.com|sdkfp\.jd\.com|dsap\.jd\.com|mllog\.jd\.com|sso\.jd\.com|jra\.jd\.com|sh\.jd\.com|pro\.m\.jd\.com|un\.m\.jd\.com|item\.m\.jd\.com|in\.m\.jd\.com|payfinish\.m\.jd\.com|speedv[46](?:-nobbr)?\.m\.jd\.com|bundling-pro\.pf\.jd\.com|aks\.jdpay\.com|wl\.jd\.com)\/ script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{uploadApp}, {uploadLite}, {qq}], requires-body=false, timeout=60, tag=京东凭据
 
 [MITM]
-hostname = api.m.jd.com, blackhole.m.jd.com, im-x.jd.com, seq.jd.com, gia.jd.com, gias.jd.com, jra.jd.com, sso.jd.com, sh.jd.com
+hostname = api.m.jd.com, api-ai.jd.com, squnit-api-ai.jd.com, perf.m.jd.com, perf-lite.m.jd.com, mars.jd.com, saturn.jd.com, uranus.jd.com, h5speed.m.jd.com, waapdg.jd.com, sdkfp.jd.com, dsap.jd.com, mllog.jd.com, sso.jd.com, jra.jd.com, sh.jd.com, pro.m.jd.com, un.m.jd.com, item.m.jd.com, in.m.jd.com, payfinish.m.jd.com, speedv4.m.jd.com, speedv4-nobbr.m.jd.com, speedv6.m.jd.com, bundling-pro.pf.jd.com, aks.jdpay.com, wl.jd.com
