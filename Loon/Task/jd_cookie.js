@@ -258,10 +258,10 @@ function handleCredential(ctx) {
         return;
       }
 
-      // 失败回滚去重记录，下次请求可自然重试
-      if (ptKeyChanged) $persistentStore.write(prevPtKey || "", ptKeyStore);
-      if (wskeyChanged) $persistentStore.write(prevWskey || "", wskeyStore);
-      if (jskeyChanged) $persistentStore.write(prevJskey || "", jskeyStore);
+      // 失败回滚去重记录，下次请求可自然重试（按 Loon 文档，删除 key 传 undefined 而非空串）
+      if (ptKeyChanged) $persistentStore.write(prevPtKey || undefined, ptKeyStore);
+      if (wskeyChanged) $persistentStore.write(prevWskey || undefined, wskeyStore);
+      if (jskeyChanged) $persistentStore.write(prevJskey || undefined, jskeyStore);
 
       console.log(`❌ [京东凭据 v${SCRIPT_VERSION}] 上报失败: ${result.detail}（已回滚去重）`);
       notifySafe(
