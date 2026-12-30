@@ -41,11 +41,12 @@ const BNCR_ENDPOINTS = [
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2026-12-29.1";
+const SCRIPT_VERSION = "2026-12-30.1";
 
 const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_REFRESH_MS = 30 * 60 * 1000;
-const HIT_LOG_INTERVAL_MS = 10 * 1000;
+const HIT_LOG_INTERVAL_MS = 60 * 1000;
+const FAIL_NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
 
 const STORE_PIN_APP = "jd_loon_pin_app";
 const STORE_PIN_LITE = "jd_loon_pin_lite";
@@ -53,6 +54,7 @@ const STORE_PTKEY_PREFIX = "jd_loon_ptkey_";
 const STORE_WSKEY_PREFIX = "jd_loon_wskey_";
 const STORE_JSKEY_PREFIX = "jd_loon_jskey_";
 const STORE_HIT_TS = "jd_loon_hit_ts";
+const STORE_FAIL_NOTIFY_PREFIX = "jd_loon_fail_notify_";
 
 const IGNORED_PINS = {
   unitroutertest: true,
@@ -264,7 +266,9 @@ function handleCredential(ctx) {
       if (jskeyChanged) $persistentStore.write(prevJskey || undefined, jskeyStore);
 
       console.log(`❌ [京东凭据 v${SCRIPT_VERSION}] 上报失败: ${result.detail}（已回滚去重）`);
-      notifySafe(
+      notifyFailureThrottled(
+        ctx.app,
+        ctx.pin,
         `⚠️ 京东${ctx.label}CK同步失败`,
         `${maskPin(ctx.pin)} (${changedLabel})`,
         result.detail.slice(0, 120)
@@ -419,6 +423,15 @@ function notifySafe(title, subtitle, body) {
   }
 }
 
+function notifyFailureThrottled(app, pin, title, subtitle, body) {
+  const key = STORE_FAIL_NOTIFY_PREFIX + app + "_" + pin;
+  const now = Date.now();
+  const lastTs = Number($persistentStore.read(key) || 0);
+  if (now - lastTs < FAIL_NOTIFY_COOLDOWN_MS) return;
+  $persistentStore.write(String(now), key);
+  notifySafe(title, subtitle, body);
+}
+
 function hitLog(message) {
   const now = Date.now();
   if (now - Number($persistentStore.read(STORE_HIT_TS) || 0) < HIT_LOG_INTERVAL_MS) return;
@@ -434,11 +447,9 @@ function rememberPin(app, pin, rawPin) {
 }
 
 function recallPin(app) {
-  const primaryKey = app === "lite" ? STORE_PIN_LITE : STORE_PIN_APP;
-  const fallbackKey = app === "lite" ? STORE_PIN_APP : STORE_PIN_LITE;
-  const primary = readPinStore(primaryKey);
-  if (primary.pin) return primary;
-  return readPinStore(fallbackKey);
+  // 仅读取同 App 的 pin 记忆，不做跨 App 兜底，避免双开不同账号时串号
+  const key = app === "lite" ? STORE_PIN_LITE : STORE_PIN_APP;
+  return readPinStore(key);
 }
 
 function readPinStore(key) {
