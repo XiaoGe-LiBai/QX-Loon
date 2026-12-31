@@ -41,7 +41,9 @@ const BNCR_ENDPOINTS = [
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2026-12-30.1";
+const SCRIPT_VERSION = "2026-12-31.2";
+// 临时测试开关：true 时关闭凭据去重，每次抓到都会上报（测试完成后改回 false）
+const DISABLE_DEDUP = true;
 
 const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_REFRESH_MS = 30 * 60 * 1000;
@@ -109,7 +111,19 @@ const ARG_DEFAULTS = {
     const appInfo = detectApp(host, headers);
 
     if (appInfo.app === "unknown") {
-      hitLog(`${host} | 未识别 App 来源，放行`);
+      const parsedUnknown = collectCookie(headers);
+      const hasWskey = Boolean(parsedUnknown.cookie && pick(parsedUnknown.cookie, "wskey"));
+      if (hasWskey) {
+        const ua = getHeader(headers, "user-agent").slice(0, 120);
+        const pkg = getHeader(headers, "x-referer-package");
+        const jdApp = getHeader(headers, "jd-app");
+        console.log(
+          `⚠️ [京东凭据 v${SCRIPT_VERSION}] 发现 wskey 但未识别 App，已放行 | host=${host}` +
+          ` | ua=${ua || "(空)"} | pkg=${pkg || "(空)"} | jd-app=${jdApp || "(空)"}`
+        );
+      } else {
+        hitLog(`${host} | 未识别 App 来源，放行`);
+      }
       return $done({});
     }
 
@@ -199,9 +213,9 @@ function handleCredential(ctx) {
   const prevWskey = !isLite ? ($persistentStore.read(wskeyStore) || "") : "";
   const prevJskey = isLite ? ($persistentStore.read(jskeyStore) || "") : "";
 
-  const ptKeyChanged = Boolean(!isLite && ctx.ptKey && ctx.ptKey !== prevPtKey);
-  const wskeyChanged = Boolean(!isLite && ctx.wskey && ctx.wskey !== prevWskey);
-  const jskeyChanged = Boolean(isLite && ctx.wskey && ctx.wskey !== prevJskey);
+  const ptKeyChanged = Boolean(!isLite && ctx.ptKey && (DISABLE_DEDUP || ctx.ptKey !== prevPtKey));
+  const wskeyChanged = Boolean(!isLite && ctx.wskey && (DISABLE_DEDUP || ctx.wskey !== prevWskey));
+  const jskeyChanged = Boolean(isLite && ctx.wskey && (DISABLE_DEDUP || ctx.wskey !== prevJskey));
 
   if (!ptKeyChanged && !wskeyChanged && !jskeyChanged) {
     hitLog(`${ctx.host} | [${ctx.label}] ${maskPin(ctx.pin)} 凭据未变，跳过`);
@@ -291,10 +305,10 @@ function detectApp(host, headers) {
   const ua = getHeader(headers, "user-agent");
   const uaLower = ua.toLowerCase();
 
-  if (pkg.indexOf("com.jd.jdmobilelite") !== -1) {
+  if (pkg.indexOf("com.jd.jdmobilelite") !== -1 || pkg.indexOf("com.jd.jdlite") !== -1) {
     return { app: "lite", label: "特价版", reason: "x-referer-package" };
   }
-  if (pkg.indexOf("com.360buy.jdmobile") !== -1) {
+  if (pkg.indexOf("com.360buy.jdmobile") !== -1 || pkg.indexOf("com.jingdong.app.mall") !== -1) {
     return { app: "app", label: "主App", reason: "x-referer-package" };
   }
 
@@ -305,11 +319,15 @@ function detectApp(host, headers) {
     return { app: "app", label: "主App", reason: "jd-app" };
   }
 
-  if (uaLower.indexOf("jdmobilelite") !== -1) {
+  if (uaLower.indexOf("jdmobilelite") !== -1 || uaLower.indexOf("jdlite") !== -1) {
     return { app: "lite", label: "特价版", reason: "ua:JDMobileLite" };
   }
-  if (uaLower.indexOf("jd4iphone") !== -1) {
-    return { app: "app", label: "主App", reason: "ua:JD4iPhone" };
+  if (
+    uaLower.indexOf("jd4iphone") !== -1 ||
+    uaLower.indexOf("jd4android") !== -1 ||
+    uaLower.indexOf("com.jingdong.app.mall") !== -1
+  ) {
+    return { app: "app", label: "主App", reason: "ua:JDMainApp" };
   }
 
   if (uaLower.indexOf("jdapp;") === 0) {
@@ -322,6 +340,9 @@ function detectApp(host, headers) {
       if (build >= 50000) {
         return { app: "app", label: "主App", reason: `ua:appBuild/${build}` };
       }
+    }
+    if (uaLower.indexOf("android") !== -1) {
+      return { app: "app", label: "主App", reason: "ua:jdapp-android" };
     }
   }
 
