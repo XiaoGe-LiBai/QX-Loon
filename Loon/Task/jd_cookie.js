@@ -41,9 +41,9 @@ const BNCR_ENDPOINTS = [
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2026-12-31.3";
+const SCRIPT_VERSION = "2026-12-31.4";
 // 调试开关：true 时关闭凭据去重（正常使用保持 false，避免高频重复上报）
-const DISABLE_DEDUP = false;
+const DISABLE_DEDUP = true;
 
 const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_REFRESH_MS = 30 * 60 * 1000;
