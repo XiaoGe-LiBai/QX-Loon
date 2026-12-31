@@ -23,9 +23,9 @@ const BNCR_ENDPOINTS = [
 ];
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 
-const SCRIPT_VERSION = "2026-12-31.6";
-// 测试开关：true 时关闭凭据值去重（保留 3 秒并发防抖防瞬时轰炸；测试完成后改回 false）
-const DISABLE_DEDUP = true;
+const SCRIPT_VERSION = "2026-12-31.7";
+// 调试开关：false 为正常去重模式（仅凭据变化时上报）；调试时可临时改为 true
+const DISABLE_DEDUP = false;
 
 const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_REFRESH_MS = 30 * 60 * 1000;
