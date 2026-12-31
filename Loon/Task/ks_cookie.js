@@ -3,11 +3,12 @@
  * 场景：快手普通版任务接口，请求头包含拆分 Cookie 字段
  * 匹配：^https?:\/\/encourage\.kuaishou\.com\/rest\/wd\/encourage\/unionTask\/treasureBox\/info
  * 功能：聚合 Cookie 并输出，不进行持久化存储
- * 输出格式：ks cookie=cookie值
+ * 输出格式：快手普通版cookie: cookie值
  * 参数说明（可选）：
  *  - notify=on/off：是否发送通知（默认 on）
  *  - clipboard=on/off：通知时是否复制 Cookie（默认 on）
- *  - openUrl / mediaUrl / delayMs：透传给通知参数 * @license MIT
+ *  - openUrl / mediaUrl / delayMs：透传给通知参数
+ * @license MIT
  */
 (function () {
   try {

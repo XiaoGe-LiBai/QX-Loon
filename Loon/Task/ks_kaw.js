@@ -7,19 +7,20 @@
  * 参数说明（可选）：
  *  - notify=on/off：是否发送通知（默认 on）
  *  - clipboard=on/off：通知时是否复制 kaw 参数（默认 on）
- *  - openUrl / mediaUrl / delayMs：透传给通知参数 * @license MIT
+ *  - openUrl / mediaUrl / delayMs：透传给通知参数
+ * @license MIT
  */
 (function () {
+  const args = parseArgs(typeof $argument === "string" ? $argument : "");
+  const notify = (args.notify || "on").toLowerCase() === "on";
+  const clipboard = (args.clipboard || "on").toLowerCase() !== "off";
+
   try {
     if (!$request) {
       throw new Error("未获取到请求对象");
     }
 
     const headers = $request.headers || {};
-    const args = parseArgs(typeof $argument === "string" ? $argument : "");
-
-    const notify = (args.notify || "on").toLowerCase() === "on";
-    const clipboard = (args.clipboard || "on").toLowerCase() !== "off";
 
     // 提取 kaw 参数
     const kawValue = readHeader(headers, "kaw");
@@ -88,7 +89,7 @@
   } catch (err) {
     const errorMsg = String((err && err.stack) || err);
     console.log("快手普通版 kaw 脚本异常:", errorMsg);
-    if ((args.notify || "on").toLowerCase() === "on") {
+    if (notify) {
       $notification.post("快手普通版 kaw 脚本异常", "", errorMsg);
     }
     $done({});

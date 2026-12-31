@@ -1,4 +1,4 @@
-﻿/*
+/*
 达美乐微信小程序 Authorization 抓取脚本（适用于 Loon）
 触发条件：拦截 https://game.dominos.com.cn/{活动名}/v2/getUser 请求（支持所有活动）
 通知：点击可复制 Token（可通过参数控制）

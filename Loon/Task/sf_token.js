@@ -1,7 +1,8 @@
 /*
 顺丰速运 Token 抓取脚本（适用于 Loon）
 触发条件：拦截 https://ccsp-egmas.sf-express.com/cx-app-member/member/app/user/universalSign 请求
-通知：点击可复制 Token * @license MIT
+通知：点击可复制 Token
+@license MIT
 */
 (function () {
   try {

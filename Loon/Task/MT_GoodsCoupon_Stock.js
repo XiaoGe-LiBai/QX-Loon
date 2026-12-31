@@ -69,14 +69,14 @@ const CONFIG = {
 // ================================================
 
 // 售罄 / 不可售 文案词表 —— 命中的短文本统一替换为 stockText
-const SOLD_OUT_WORDS = /(抢光|售罄|无货|已售完|已抢完|已下架|已停售|已结束|无库存|库存不足|商品不可售|无法购买|已停售)/;
+const SOLD_OUT_WORDS = /(抢光|售罄|无货|已售完|已抢完|已下架|已停售|已结束|无库存|库存不足|商品不可售|无法购买)/;
 
 // 无可用门店 / 超区 文案词表 —— 命中的文本直接置 null
 const NO_POI_WORDS = /(暂无门店|暂无可用门店|无可用门店|无适用门店|超出配送范围|不在配送范围|暂无配送门店)/;
 
 // 递归归一化用到的 key 规则
 const KEY_RULES = {
-    forceTrue: ['ifPurchaseFlag', 'show_button'],
+    forceTrue: ['show_button'],
     forceFalse: ['hidePoiList', 'maskUseLaterButton', 'nonInteractive'],
     forceNull: [
         'submit_pre_check_toast',      // 「您所在的城市暂无门店适用，是否继续购买？」
@@ -184,6 +184,11 @@ function normalize(node, changed, ctx) {
         }
 
         // ---- 4. 强制布尔值 ----
+        if (key === 'ifPurchaseFlag' && CONFIG.forcePurchaseFlag && value !== true) {
+            changed.push(`${key}: ${value} -> true`);
+            node[key] = true;
+            continue;
+        }
         if (KEY_RULES.forceTrue.indexOf(key) >= 0 && value !== true) {
             changed.push(`${key}: ${value} -> true`);
             node[key] = true;

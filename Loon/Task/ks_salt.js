@@ -3,11 +3,12 @@
  * 场景：快手普通版登录接口，提取 salt 与用户信息
  * 匹配：^https?:\/\/api3\.gifshow\.com\/rest\/n\/user\/login
  * 功能：提取并输出 api_client_salt 和用户信息，不进行持久化存储
- * 输出格式：ks salt=参数值
+ * 输出格式：快手普通版salt: 参数值
  * 参数说明（可选）：
  *  - notify=on/off：是否发送通知（默认 on）
  *  - clipboard=on/off：通知时是否复制内容到剪贴板（默认 on）
- *  - mediaUrl/openUrl/delayMs：透传给 $notification.post * @license MIT
+ *  - mediaUrl/openUrl/delayMs：透传给 $notification.post
+ * @license MIT
  */
 (function () {
   try {
