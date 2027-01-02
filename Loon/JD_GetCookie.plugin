@@ -16,8 +16,8 @@ qq = input,"",tag=用户ID（QQ/wxid，可选）,desc=向机器人发送“我�
 DOMAIN-SUFFIX,xiaoge.ink,DIRECT
 
 [Script]
-# 精简为 4 个核心域名（保留 HTTP/2 场景下的单头 wskey/jskey 与 api.m.jd.com 入口）；主 App / 特价版由脚本按请求头特征判定。
-http-request ^https?:\/\/(?:api\.m\.jd\.com|sh\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com)\/ script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{uploadApp},{uploadLite},{qq}], requires-body=false, timeout=60, tag=京东凭据
+# 精简为 4 个核心域名，并在底层正则阶段排除高频无凭据价值的楼层/埋点/健康模板接口，降低 HTTP/2 并发阻塞；timeout=15 覆盖单域名双出口 2×5s 完整回滚窗口。
+http-request ^https?:\/\/(?:(?:sh|api-ai|squnit-api-ai)\.jd\.com\/|api\.m\.jd\.com\/(?!(?:client\.action|api)\?(?:[^&#]*&)*functionId=(?:smart_delivery_strategy|qryNewChannelList|notiSwitchReport\w*|deliveryReport\w*|uploadPageView\w*|polluxservice|welcomeHome|registerDeviceToken|jdh_laputa_queryTemplate|jdh_queryStartupResources|jdh_getJDDistrictFromLatlng|jdh_appStroe_isAppStoreChanged)(?:[&#]|$))) script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{uploadApp},{uploadLite},{qq}], requires-body=false, timeout=15, tag=京东凭据
 
 [MITM]
 hostname = api.m.jd.com, sh.jd.com, api-ai.jd.com, squnit-api-ai.jd.com

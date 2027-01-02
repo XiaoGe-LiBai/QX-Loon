@@ -10,7 +10,7 @@
  *    - 专属域名兜底；无法识别时放行并在含凭据时输出诊断日志，避免误判导致 wskey/jskey 混淆。
  *
  * 2. 上报策略：
- *    - 主备 Failover：优先上报主域名，成功立即放行原请求；仅网络错误或 HTTP 5xx 时切换备用域名。
+ *    - 出口回退：优先走指定出口（默认 DIRECT）上报，成功立即放行原请求；仅网络错误或 HTTP 5xx 时退回默认路由重试。
  *    - 同步段抢占式去重 + 3 秒并发防抖，上报失败自动回滚。
  *
  * @author XiaoGe-LiBai
@@ -18,13 +18,12 @@
  */
 
 const BNCR_ENDPOINTS = [
-  { name: "bncr", url: "https://bncr.xiaoge.ink/api/jdck/receive" },
-  { name: "bncr2", url: "https://bncr2.xiaoge.ink/api/jdck/receive" }
+  { name: "bncr", url: "https://bncr.xiaoge.ink/api/jdck/receive" }
 ];
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2027-01-02.3";
+const SCRIPT_VERSION = "2027-01-02.4";
 // 调试开关：false 为正常去重模式（仅凭据变化时上报）；调试时可临时改为 true
 const DISABLE_DEDUP = false;
 
@@ -82,9 +81,18 @@ const ARG_DEFAULTS = {
   qq: ""
 };
 
+// 预编译凭据存在性快速检测正则：非调试态下不含非空 pt_key / wskey 的请求直接 0 磁盘 I/O 放行
+const FAST_CRED_RE = /(?:^|[;,])\s*(?:wskey|pt_key)=\s*[^;,\s]/;
+
 (function main() {
   try {
     if (!$request || $request.method === "OPTIONS") {
+      return $done({});
+    }
+
+    const headers = $request.headers || {};
+    const parsed = collectCookie(headers);
+    if (!DISABLE_DEDUP && (!parsed.cookie || !FAST_CRED_RE.test(parsed.cookie))) {
       return $done({});
     }
 
@@ -94,15 +102,13 @@ const ARG_DEFAULTS = {
     const userId = normalizeUserId(args.qq);
 
     const url = String($request.url || "");
-    const headers = $request.headers || {};
     const host = hostOf(url);
     const meta = extractRequestMeta(url, headers);
     const appInfo = detectApp(host, meta);
 
     if (appInfo.app === "unknown") {
-      const parsedUnknown = collectCookie(headers);
-      const hasWskey = Boolean(parsedUnknown.cookie && pick(parsedUnknown.cookie, "wskey"));
-      const hasPtKey = Boolean(parsedUnknown.cookie && pick(parsedUnknown.cookie, "pt_key"));
+      const hasWskey = Boolean(parsed.cookie && pick(parsed.cookie, "wskey"));
+      const hasPtKey = Boolean(parsed.cookie && pick(parsed.cookie, "pt_key"));
       if (hasWskey || hasPtKey) {
         const types = [hasPtKey ? "pt_key" : "", hasWskey ? "wskey" : ""].filter(Boolean).join("+");
         console.log(
@@ -125,7 +131,6 @@ const ARG_DEFAULTS = {
       return $done({});
     }
 
-    const parsed = collectCookie(headers);
     if (!parsed.cookie) {
       hitLog(`${host} | [${appInfo.label}] 无 Cookie 头，放行`);
       return $done({});
@@ -202,13 +207,13 @@ function handleCredential(ctx) {
 
   if (isLite) {
     jskeyStore = STORE_JSKEY_PREFIX + ctx.pin;
-    prevJskey = $persistentStore.read(jskeyStore) || "";
+    prevJskey = ctx.wskey ? ($persistentStore.read(jskeyStore) || "") : "";
     jskeyChanged = Boolean(ctx.wskey && (DISABLE_DEDUP || ctx.wskey !== prevJskey));
   } else {
     ptKeyStore = STORE_PTKEY_PREFIX + ctx.pin;
     wskeyStore = STORE_WSKEY_PREFIX + ctx.pin;
-    prevPtKey = $persistentStore.read(ptKeyStore) || "";
-    prevWskey = $persistentStore.read(wskeyStore) || "";
+    prevPtKey = ctx.ptKey ? ($persistentStore.read(ptKeyStore) || "") : "";
+    prevWskey = ctx.wskey ? ($persistentStore.read(wskeyStore) || "") : "";
     ptKeyChanged = Boolean(ctx.ptKey && (DISABLE_DEDUP || ctx.ptKey !== prevPtKey));
     wskeyChanged = Boolean(ctx.wskey && (DISABLE_DEDUP || ctx.wskey !== prevWskey));
   }

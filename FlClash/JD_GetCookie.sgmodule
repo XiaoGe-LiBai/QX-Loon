@@ -12,8 +12,8 @@ qq = input,"",tag=用户ID（QQ/wxid，可选）,desc=向机器人发送“我�
 DOMAIN-SUFFIX,xiaoge.ink,DIRECT
 
 [Script]
-# 精简为 4 个核心域名（与 Loon 插件保持一致）；来源由脚本按包名 / jd-app / UA / client / 专属域名判定。
-京东凭据 = type=http-request,pattern=^https?:\/\/(?:api\.m\.jd\.com|sh\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com)\/,script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js?v=20270102.3,requires-body=false,timeout=60,argument="uploadApp={{{uploadApp}}}&uploadLite={{{uploadLite}}}&qq={{{qq}}}"
+# 精简为 4 个核心域名（保持纯 RE2 正则兼容 FlClash Concord Go 内核，避免 (?!...) 负向断言编译报错）；无凭据请求由 jd_cookie.js 入口 0-I/O 极速短路，timeout=15 覆盖双出口 2×5s 回滚窗口。
+京东凭据 = type=http-request,pattern=^https?:\/\/(?:api\.m\.jd\.com|sh\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com)\/,script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js?v=20270102.4,requires-body=false,timeout=15,argument="uploadApp={{{uploadApp}}}&uploadLite={{{uploadLite}}}&qq={{{qq}}}"
 
 [MITM]
 hostname = %APPEND% api.m.jd.com, sh.jd.com, api-ai.jd.com, squnit-api-ai.jd.com
