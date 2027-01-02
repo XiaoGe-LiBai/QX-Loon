@@ -499,7 +499,7 @@ function collectCookie(headers) {
   const raw = [];
   let count = 0;
   Object.keys(headers || {}).forEach(function (name) {
-    if (!/^cookie(?:\d+|_\d+)?$/i.test(String(name))) return;
+    if (!/^cookie(?:[#_]?\d+)?$/i.test(String(name))) return;
     count++;
     const value = headers[name];
     if (Array.isArray(value)) {
