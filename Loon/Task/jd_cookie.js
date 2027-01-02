@@ -24,7 +24,7 @@ const BNCR_ENDPOINTS = [
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
 const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2027-01-02.2";
+const SCRIPT_VERSION = "2027-01-02.3";
 // 调试开关：false 为正常去重模式（仅凭据变化时上报）；调试时可临时改为 true
 const DISABLE_DEDUP = false;
 
@@ -32,6 +32,7 @@ const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 const PIN_REFRESH_MS = 30 * 60 * 1000;
 const HIT_LOG_INTERVAL_MS = 60 * 1000;
 const BURST_DEBOUNCE_MS = 3 * 1000;
+const SUCCESS_NOTIFY_COOLDOWN_MS = 60 * 1000;
 const FAIL_NOTIFY_COOLDOWN_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 5000;
 
@@ -42,6 +43,7 @@ const STORE_WSKEY_PREFIX = "jd_loon_wskey_";
 const STORE_JSKEY_PREFIX = "jd_loon_jskey_";
 const STORE_BURST_PREFIX = "jd_loon_burst_";
 const STORE_HIT_TS = "jd_loon_hit_ts";
+const STORE_SUCCESS_NOTIFY_PREFIX = "jd_loon_ok_notify_";
 const STORE_FAIL_NOTIFY_PREFIX = "jd_loon_fail_notify_";
 
 const IGNORED_PINS = {
@@ -270,7 +272,10 @@ function handleCredential(ctx) {
     try {
       if (result.ok) {
         console.log(`✅ [京东凭据 v${SCRIPT_VERSION}] 上报成功[${result.endpoint}/${result.route}]: ${result.msg}`);
-        notifySafe(
+        notifySuccessThrottled(
+          ctx.app,
+          ctx.pin,
+          changedParts.join("_"),
           `🎉 京东${ctx.label}CK已同步`,
           `${maskPin(ctx.pin)} (${changedLabel})`,
           `${result.msg} · 通道 ${result.endpoint}(${result.route})`
@@ -468,6 +473,15 @@ function notifySafe(title, subtitle, body) {
   } catch (e) {
     // 忽略通知异常
   }
+}
+
+function notifySuccessThrottled(app, pin, kind, title, subtitle, body) {
+  const key = STORE_SUCCESS_NOTIFY_PREFIX + app + "_" + pin + "_" + kind;
+  const now = Date.now();
+  const lastTs = Number($persistentStore.read(key) || 0);
+  if (now - lastTs < SUCCESS_NOTIFY_COOLDOWN_MS) return;
+  $persistentStore.write(String(now), key);
+  notifySafe(title, subtitle, body);
 }
 
 function notifyFailureThrottled(app, pin, title, subtitle, body) {
