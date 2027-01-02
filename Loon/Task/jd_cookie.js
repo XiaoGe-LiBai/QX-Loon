@@ -22,8 +22,9 @@ const BNCR_ENDPOINTS = [
   { name: "bncr2", url: "https://bncr2.xiaoge.ink/api/jdck/receive" }
 ];
 const BNCR_AUTH_TOKEN = "96358b36fc0769de2c8373d5e3582bb9";
+const UPLOAD_ROUTE = "DIRECT";
 
-const SCRIPT_VERSION = "2026-12-31.7";
+const SCRIPT_VERSION = "2027-01-02.2";
 // 调试开关：false 为正常去重模式（仅凭据变化时上报）；调试时可临时改为 true
 const DISABLE_DEDUP = false;
 
@@ -132,7 +133,8 @@ const ARG_DEFAULTS = {
     const wskey = pick(parsed.cookie, "wskey");
     const rawPin = pick(parsed.cookie, "pt_pin") || pick(parsed.cookie, "pin") || pick(parsed.cookie, "pwdt_id");
     const decodedPin = rawPin ? decodePin(rawPin) : "";
-    const validPin = isValidPin(decodedPin) ? decodedPin : "";
+    const jecPin = !isValidPin(decodedPin) ? extractPinFromJec(headers) : "";
+    const validPin = isValidPin(decodedPin) ? decodedPin : (isValidPin(jecPin) ? jecPin : "");
 
     if (!ptKey && !wskey) {
       if (rawPin && !validPin) {
@@ -264,14 +266,14 @@ function handleCredential(ctx) {
     `ck=${maskCredential(payload.full_ck)}${ctx.userId ? " | id=" + maskPin(ctx.userId) : ""}`
   );
 
-  uploadWithFailover(payload, 0, [], function (result) {
+  sendUpload(UPLOAD_ROUTE, payload, function (result) {
     try {
       if (result.ok) {
-        console.log(`✅ [京东凭据 v${SCRIPT_VERSION}] 上报成功[${result.endpoint}]: ${result.msg}`);
+        console.log(`✅ [京东凭据 v${SCRIPT_VERSION}] 上报成功[${result.endpoint}/${result.route}]: ${result.msg}`);
         notifySafe(
           `🎉 京东${ctx.label}CK已同步`,
           `${maskPin(ctx.pin)} (${changedLabel})`,
-          `${result.msg} · 通道 ${result.endpoint}`
+          `${result.msg} · 通道 ${result.endpoint}(${result.route})`
         );
         return;
       }
@@ -372,27 +374,48 @@ function detectApp(host, meta) {
 }
 
 /**
+ * 优先走指定出口（默认 DIRECT）做主备 Failover；
+ * 仅在整轮均因网络错误或 5xx 失败时，退回「默认路由」再试一轮。
+ */
+function sendUpload(primaryRoute, payload, done) {
+  uploadWithFailover(primaryRoute, payload, 0, [], function (first) {
+    if (first.ok || first.stopFallback || !primaryRoute) {
+      return done(first);
+    }
+    console.log(`⚠️ [京东凭据 v${SCRIPT_VERSION}] 出口 ${primaryRoute} 失败（${first.detail}），退回默认路由重试`);
+    uploadWithFailover("", payload, 0, [], function (second) {
+      if (second.ok) return done(second);
+      return done({
+        ok: false,
+        detail: `${primaryRoute}: ${first.detail} | 默认路由: ${second.detail}`
+      });
+    });
+  });
+}
+
+/**
  * 主备 Failover 上报：先打主域名，成功立刻放行原请求；仅网络异常或 5xx 时切换备用域名
  */
-function uploadWithFailover(payload, index, errors, done) {
+function uploadWithFailover(route, payload, index, errors, done) {
+  const routeLabel = route || "默认路由";
   if (index >= BNCR_ENDPOINTS.length) {
     return done({ ok: false, detail: errors.join(" | ") });
   }
   const endpoint = BNCR_ENDPOINTS[index];
-  tryUpload(endpoint, payload, function (r) {
+  tryUpload(endpoint, route, payload, function (r) {
     if (r.ok) {
-      return done({ ok: true, endpoint: endpoint.name, msg: r.msg });
+      return done({ ok: true, endpoint: endpoint.name, route: routeLabel, msg: r.msg });
     }
     errors.push(`${endpoint.name}: ${r.detail}`);
-    // 4xx 属于鉴权或业务错误，换备用域名无意义，直接终止
+    // 4xx 属于鉴权或业务错误，换域名或换出口均无意义，直接终止
     if (r.status >= 400 && r.status < 500) {
-      return done({ ok: false, detail: errors.join(" | ") });
+      return done({ ok: false, stopFallback: true, detail: errors.join(" | ") });
     }
-    uploadWithFailover(payload, index + 1, errors, done);
+    uploadWithFailover(route, payload, index + 1, errors, done);
   });
 }
 
-function tryUpload(endpoint, payload, cb) {
+function tryUpload(endpoint, route, payload, cb) {
   const options = {
     url: endpoint.url,
     headers: {
@@ -403,6 +426,7 @@ function tryUpload(endpoint, payload, cb) {
     body: JSON.stringify(payload),
     timeout: REQUEST_TIMEOUT_MS
   };
+  if (route) options.node = route;
 
   $httpClient.post(options, function (error, response, data) {
     if (error) {
@@ -540,6 +564,72 @@ function decodePin(value) {
     return decodeURIComponent(value);
   } catch (e) {
     return value;
+  }
+}
+
+/**
+ * 从请求头 j-e-c（ciphertype=5 自定义 Base64 字母表）中解出明文 pin。
+ * 背景：Loon 3.5.5(1037) 在 HTTP/2 多同名 cookie 头场景下只向脚本暴露最后一条 cookie 头，
+ * 导致 saturn.jd.com / h5speed.m.jd.com 等请求丢失 pt_pin；而 api.m.jd.com 的 wskey 请求
+ * 虽然不含 Cookie pin，但请求头 j-e-c 中自带可还原的 cipher.pin。
+ */
+function extractPinFromJec(headers) {
+  const raw = getHeader(headers, "j-e-c");
+  if (!raw) return "";
+  try {
+    const obj = JSON.parse(decodePin(raw));
+    if (!obj || Number(obj.ciphertype) !== 5 || !obj.cipher || !obj.cipher.pin) return "";
+    const decoded = decodeJdCipher5(String(obj.cipher.pin));
+    return decoded ? decodePin(decoded).trim() : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function decodeJdCipher5(str) {
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let mapped = "";
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === "=") {
+      mapped += "=";
+      continue;
+    }
+    let idx = B64.indexOf(ch);
+    if (idx === -1) return "";
+    if (idx >= 0 && idx < 10) idx += 10;
+    else if (idx >= 10 && idx < 20) idx -= 10;
+    else if (idx >= 30 && idx < 40) idx += 10;
+    else if (idx >= 40 && idx < 50) idx -= 10;
+    mapped += B64[idx];
+  }
+  return base64DecodeUtf8(mapped);
+}
+
+function base64DecodeUtf8(b64) {
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = String(b64 || "").replace(/=+$/, "");
+  const bytes = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const v = B64.indexOf(clean[i]);
+    if (v === -1) return "";
+    buffer = (buffer << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  try {
+    let pct = "";
+    for (let i = 0; i < bytes.length; i++) {
+      pct += "%" + ("0" + bytes[i].toString(16)).slice(-2);
+    }
+    return decodeURIComponent(pct);
+  } catch (e) {
+    return "";
   }
 }
 

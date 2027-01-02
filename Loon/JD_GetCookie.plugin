@@ -4,7 +4,7 @@
 #!icon = https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Photos/jd.png
 #!openUrl = https://apps.apple.com/cn/app/id414245413
 #!tag = 京东,抓包,wskey,jskey,Bncr,自动化
-#!date = 2026-12-31
+#!date = 2027-01-02
 
 [Argument]
 uploadApp = switch,true,tag=京东APP上传,desc=关闭后忽略京东主 App 的请求，不上报
@@ -16,8 +16,8 @@ qq = input,"",tag=用户ID（QQ/wxid，可选）,desc=向机器人发送“我�
 DOMAIN-SUFFIX,xiaoge.ink,DIRECT
 
 [Script]
-# 覆盖主 App 与特价版所有携带 pt_key / wskey 的域名；来源由脚本按包名 / jd-app / UA / client / 专属域名精准判定。
-http-request ^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|color\.m\.jd\.com|login\.m\.jd\.com|plogin\.m\.jd\.com|squnit-api\.m\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com|perf(?:-lite)?\.m\.jd\.com|mars\.jd\.com|saturn\.jd\.com|uranus\.jd\.com|h5speed\.m\.jd\.com|waapdg\.jd\.com|sdkfp\.jd\.com|dsap\.jd\.com|mllog\.jd\.com|sso\.jd\.com|jra\.jd\.com|sh\.jd\.com|pro\.m\.jd\.com|un\.m\.jd\.com|item\.m\.jd\.com|in\.m\.jd\.com|payfinish\.m\.jd\.com|speedv[46](?:-nobbr)?\.m\.jd\.com|bundling-pro\.pf\.jd\.com|aks\.jdpay\.com|wl\.jd\.com)\/ script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{uploadApp},{uploadLite},{qq}], requires-body=false, timeout=60, tag=京东凭据
+# 精简为 4 个核心域名（保留 HTTP/2 场景下的单头 wskey/jskey 与 api.m.jd.com 入口）；主 App / 特价版由脚本按请求头特征判定。
+http-request ^https?:\/\/(?:api\.m\.jd\.com|sh\.jd\.com|api-ai\.jd\.com|squnit-api-ai\.jd\.com)\/ script-path=https://raw.githubusercontent.com/XiaoGe-LiBai/QX-Loon/main/Loon/Task/jd_cookie.js, argument=[{uploadApp},{uploadLite},{qq}], requires-body=false, timeout=60, tag=京东凭据
 
 [MITM]
-hostname = api.m.jd.com, beta-api.m.jd.com, color.m.jd.com, login.m.jd.com, plogin.m.jd.com, squnit-api.m.jd.com, api-ai.jd.com, squnit-api-ai.jd.com, perf.m.jd.com, perf-lite.m.jd.com, mars.jd.com, saturn.jd.com, uranus.jd.com, h5speed.m.jd.com, waapdg.jd.com, sdkfp.jd.com, dsap.jd.com, mllog.jd.com, sso.jd.com, jra.jd.com, sh.jd.com, pro.m.jd.com, un.m.jd.com, item.m.jd.com, in.m.jd.com, payfinish.m.jd.com, speedv4.m.jd.com, speedv4-nobbr.m.jd.com, speedv6.m.jd.com, bundling-pro.pf.jd.com, aks.jdpay.com, wl.jd.com
+hostname = api.m.jd.com, sh.jd.com, api-ai.jd.com, squnit-api-ai.jd.com
